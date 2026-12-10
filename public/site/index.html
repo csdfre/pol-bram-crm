@@ -483,7 +483,7 @@ footer.notice{max-width:1240px;margin:0 auto;padding:0 20px 60px;color:#7a828a;f
         </div>
         <label class="field color-field" id="colorGateField"><span class="color-label">Kapu színe</span><select id="colorGate" class="color-select"></select></label>
         <label class="field color-field" id="colorWindowField"><span class="color-label">Bukó ablak színe</span><select id="colorWindow" class="color-select"></select></label>
-        <label class="field" id="colorWindow50150Field" style="display:none"><span>Fix ablak (50×150 cm) keretszíne</span><select id="colorWindow50150"><option value="">— Válasszon színt —</option><option value="RAL9005">Fekete</option><option value="RAL9010">Fehér</option><option value="GRAFIT">Grafit</option><option value="BARNA">Barna</option><option value="WINCH">Winchester</option><option value="GOLDOAK">Aranytölgy</option><option value="WALNUT">Dió</option></select></label>
+        <label class="field color-field" id="colorWindow50150Field"><span class="color-label">Fix ablak (50×150 cm) keretszíne</span><select id="colorWindow50150" class="color-select"></select></label>
         <label class="field color-field" id="colorDoorField"><span class="color-label">Személyi bejáró színe</span><select id="colorDoor" class="color-select"></select></label>
       </div>
     </details>
@@ -671,6 +671,10 @@ setupColorField('colorWallTrim', generalCategoryColors);
 setupColorField('colorGate', generalCategoryColors);
 setupColorField('colorDoor', generalCategoryColors);
 setupColorField('colorWindow', windowCategoryColors);
+setupColorField('colorWindow50150', {
+  ral: [['RAL9005','Fekete'],['RAL9010','Fehér'],['GRAFIT','Grafit'],['BARNA','Barna']],
+  fa: windowCategoryColors.fa
+});
 setupColorField('gutterColor', twoToneCategoryColors);
 setupColorField('colorCanopyBack', generalCategoryColors);
 setupColorField('colorCanopySide', generalCategoryColors);
@@ -1122,7 +1126,7 @@ document.getElementById('custInvoice').addEventListener('change', e=>document.ge
 function updateColorVisibility(){
   document.getElementById('colorGateField').classList.toggle('show', state.gateType!=='none');
   document.getElementById('colorWindowField').classList.toggle('show', Number(document.getElementById('win8060').value) > 0);
-  document.getElementById('colorWindow50150Field').style.display = Number(document.getElementById('win50150').value) > 0 ? '' : 'none';
+  document.getElementById('colorWindow50150Field').classList.toggle('show', Number(document.getElementById('win50150').value) > 0);
   document.getElementById('colorDoorField').classList.toggle('show', document.getElementById('personalDoorYes').checked);
 }
 ['win8060','win50150'].forEach(id=>{
