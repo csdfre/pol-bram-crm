@@ -1615,40 +1615,13 @@ function renderSketch(){
       }
       labelEls += `<text x="${p.x+(p.horizontal?0:doorOff)}" y="${p.y+(p.horizontal?-doorOff:4)}" fill="#F2B705" font-size="7.5" text-anchor="middle" font-family="IBM Plex Mono">${dDist} cm a ${cornerLabel}tól (${document.getElementById('personalDoorSize').value||'90x200'})</text>`;
       const outDir = dWall==='front' ? {x:0,y:1} : dWall==='back' ? {x:0,y:-1} : dWall==='left' ? {x:-1,y:0} : dWall==='right' ? {x:1,y:0} : dWall==='notch' ? {x:0,y:1} : (canopyGeom&&canopyGeom.side==='left'?{x:-1,y:0}:{x:1,y:0});
-      // Az "along" (a fal mentén, a távolság-mérés irányába mutató) vektort a tényleges geometriából
-      // számoljuk ki (két közeli pont különbségéből), nem előre feltételezett előjellel — korábban a
-      // bal/jobb oldalfalnál ez az előjel FORDÍTVA volt megadva (mindig +y-nak véve, holott a
-      // távolság-mérés a bal/jobb falon valójában -y irányba nő), ami miatt a kilincs oldala és a
-      // rajzon látható nyitásirány pont ellentétes lett ezeknél a faloknál.
-      const alongProbeA = unitPoint(dWall, dCorner, dCenterDist);
-      const alongProbeB = unitPoint(dWall, dCorner, dCenterDist + 1);
-      const alongRaw = { x: alongProbeB.x - alongProbeA.x, y: alongProbeB.y - alongProbeA.y };
-      const alongLen = Math.hypot(alongRaw.x, alongRaw.y) || 1;
-      const along = { x: alongRaw.x / alongLen, y: alongRaw.y / alongLen };
-      const handle = hEl.value;
-      // MEGJEGYZÉS Ferinek: a "kilincs oldala" (bal/jobb) értelmezése önmagában nem egyértelmű
-      // geometriailag (attól függ, melyik irányból nézzük a falat) — ezt a képletet már kétszer
-      // próbáltam korrigálni vizuális visszajelzés nélkül, sikertelenül. Most visszaálltam az
-      // EREDETI konvencióra (a felülnézeti alaprajzon, ahogy papíron olvasva balra/jobbra esik).
-      // Ha még mindig fordítva van: kérlek írd meg pontosan egy konkrét esetre (pl. "az elülső
-      // (kapu oldali) falon, kilincs jobb oldalt" mit kellene mutatnia), és küldj egy képet magáról
-      // a RAJZRÓL (nem a formról) — ebből tudom biztosan, egyértelműen kalibrálni.
-      // A szaggatott ív (a nyitás-szimbólum) MINDIG a kilincs oldalán jelenjen meg — ezt a
-      // felhasználó pontosan, egyértelműen így specifikálta (jobb kilincs -> ív jobbra, bal
-      // kilincs -> ív balra). Az ív a "hinge" pont körül rajzolódik (lásd lejjebb), ezért a
-      // "hinge" nevű pontot most szándékosan a KILINCS oldalára helyezzük (nem a zsanér tényleges,
-      // fizikai oldalára) — a változó neve technikailag pontatlan maradt, de a viselkedés a kért
-      // specifikációnak megfelel.
-      const hingeSign = handle==='left' ? -1 : 1;
-      const R = Math.max(6, doorWidthCm*scale*0.9);
-      const halfDoorPx = Math.max(4, doorWidthCm*scale)/2;
-      // Az ív pivot-pontja (elnevezése "hinge" maradt technikai okokból, de a fenti specifikáció
-      // szerint most a KILINCS oldalán van) — pontosan a jelölő sarkával egyvonalban.
-      const hinge = { x:p.x+along.x*hingeSign*halfDoorPx, y:p.y+along.y*hingeSign*halfDoorPx };
-      // a nyitott ajtószárny merőlegesen áll ki a falból (mint a mellékelt szabvány jelölésen)
-      const leafEnd = { x:hinge.x+outDir.x*R, y:hinge.y+outDir.y*R };
-      // a zárt (fal menti) végpont a pivot-ponttól (kilincs oldalától) távolabb, a nyílás túlsó vége felé
-      const wallEnd = { x:hinge.x+along.x*(-hingeSign)*R, y:hinge.y+along.y*(-hingeSign)*R };
+      // A kilincs oldalát kívülről nézzük, függetlenül a méréshez választott saroktól.
+      const exteriorRight = { x: outDir.y, y: -outDir.x };
+      const hingeSide = hEl.value === 'right' ? -1 : 1;
+      const R = Math.max(4, doorWidthCm * scale);
+      const hinge = { x: p.x + exteriorRight.x * hingeSide * R / 2, y: p.y + exteriorRight.y * hingeSide * R / 2 };
+      const leafEnd = { x: hinge.x + outDir.x * R, y: hinge.y + outDir.y * R };
+      const wallEnd = { x: hinge.x - exteriorRight.x * hingeSide * R, y: hinge.y - exteriorRight.y * hingeSide * R };
       doorArc += `<line x1="${hinge.x}" y1="${hinge.y}" x2="${leafEnd.x}" y2="${leafEnd.y}" stroke="#c98a2e" stroke-width="2"/>`;
       doorArc += quarterArcPath(hinge, R, leafEnd, wallEnd);
     }

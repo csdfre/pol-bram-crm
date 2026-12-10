@@ -1237,17 +1237,13 @@ function renderSketch(){
       }
       labelEls += `<text x="${p.x+(p.horizontal?0:doorOff)}" y="${p.y+(p.horizontal?-doorOff:4)}" fill="#F2B705" font-size="7.5" text-anchor="middle" font-family="IBM Plex Mono">${dDist} cm a ${cornerLabel}tól</text>`;
       const outDir = dWall==='front' ? {x:0,y:1} : dWall==='back' ? {x:0,y:-1} : dWall==='left' ? {x:-1,y:0} : dWall==='right' ? {x:1,y:0} : dWall==='notch' ? {x:0,y:1} : (canopyGeom&&canopyGeom.side==='left'?{x:-1,y:0}:{x:1,y:0});
-      const along  = (dWall==='front' || dWall==='back' || dWall==='notch') ? {x:1,y:0} : {x:0,y:1};
-      const handle = hEl.value;
-      const hingeSign = handle==='left' ? 1 : -1; // a zsanér a kilincs ellentétes oldalán van
-      const R = Math.max(6, doorWidthCm*scale*0.9);
-      const halfDoorPx = Math.max(4, doorWidthCm*scale)/2;
-      // zsanér a falon (a nyílás egyik szélén, a kilincstől távolabb) — pontosan a jelölő sarkával egyvonalban
-      const hinge = { x:p.x+along.x*hingeSign*halfDoorPx, y:p.y+along.y*hingeSign*halfDoorPx };
-      // a nyitott ajtószárny merőlegesen áll ki a falból (mint a mellékelt szabvány jelölésen)
-      const leafEnd = { x:hinge.x+outDir.x*R, y:hinge.y+outDir.y*R };
-      // a zárt (fal menti) végpont a kilincs felőli oldalon
-      const wallEnd = { x:hinge.x+along.x*(-hingeSign)*R, y:hinge.y+along.y*(-hingeSign)*R };
+      // A kilincs oldalát kívülről nézzük, függetlenül a méréshez választott saroktól.
+      const exteriorRight = { x: outDir.y, y: -outDir.x };
+      const hingeSide = hEl.value === 'right' ? -1 : 1;
+      const R = Math.max(4, doorWidthCm * scale);
+      const hinge = { x: p.x + exteriorRight.x * hingeSide * R / 2, y: p.y + exteriorRight.y * hingeSide * R / 2 };
+      const leafEnd = { x: hinge.x + outDir.x * R, y: hinge.y + outDir.y * R };
+      const wallEnd = { x: hinge.x - exteriorRight.x * hingeSide * R, y: hinge.y - exteriorRight.y * hingeSide * R };
       doorArc += `<line x1="${hinge.x}" y1="${hinge.y}" x2="${leafEnd.x}" y2="${leafEnd.y}" stroke="#c98a2e" stroke-width="2"/>`;
       doorArc += quarterArcPath(hinge, R, leafEnd, wallEnd);
     }
