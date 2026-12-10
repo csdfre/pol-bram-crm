@@ -384,6 +384,7 @@ footer.notice{max-width:1240px;margin:0 auto;padding:0 20px 60px;color:#7a828a;f
               <label class="field"><span>Bevilágító keretszíne</span><select id="gateLightColor"><option value="">— Válasszon színt —</option><option value="RAL9005">Fekete</option><option value="RAL9010">Fehér</option><option value="GRAFIT">Grafit</option><option value="BARNA">Barna</option><option value="LIGHT_BROWN">Világosbarna</option></select></label>
               <label class="field"><span>Elrendezés</span>
                 <select id="gateLightArrangement">
+                  <option value="">— Válasszon elhelyezést —</option>
                   <option value="sides">Kapu két oldalán, egy szinten</option>
                   <option value="left-stack">Kapu bal oldalán, egymás alatt</option>
                   <option value="right-stack">Kapu jobb oldalán, egymás alatt</option>
@@ -1105,6 +1106,14 @@ document.getElementById('gateLightQty').addEventListener('input', ()=>{
   if(q===0){ const y=document.getElementById('gateLightYes'); y.checked=false; document.getElementById('gateLightExtra').classList.remove('show'); document.getElementById('gateLightQty').value=1; }
   refreshAll();
 });
+function updateGateLightArrangement(){
+  const options = document.getElementById('gateLightArrangement').options;
+  const single = gateLightQtyEff() === 1;
+  options[1].hidden = single;
+  options[1].disabled = single;
+  options[2].textContent = single ? 'Kapu bal oldalán' : 'Kapu bal oldalán, egymás alatt';
+  options[3].textContent = single ? 'Kapu jobb oldalán' : 'Kapu jobb oldalán, egymás alatt';
+}
 document.getElementById('gateLightArrangement').addEventListener('change', refreshAll);
 document.getElementById('personalDoorYes').addEventListener('change', e=>{document.getElementById('personalDoorExtra').classList.toggle('show', e.target.checked); refreshAll();});
 document.getElementById('canopyYes').addEventListener('change', e=>{
@@ -1277,7 +1286,6 @@ function renderSketch(){
     const gwCm = parseFloat(document.getElementById('gateWidth').value)||300;
     const count = Math.max(1, parseInt(document.getElementById('gateCount').value)||1);
     const posMode = document.getElementById('gatePositionMode').value;
-    let firstGateX;
     const gateStartCms = [];
     if(posMode==='custom'){
       for(let i=0;i<count;i++){
@@ -1307,7 +1315,6 @@ function renderSketch(){
       // Vizuális klemp: a kapu semmi esetre se csússzon túl a garázs (x0..x0+rw) határán a rajzon
       if(gx < x0){ gw -= (x0-gx); gx = x0; }
       if(gx+gw > x0+rw){ gw = x0+rw-gx; }
-      if(idx===0) firstGateX = gx;
       gateEls += `<rect x="${gx}" y="${y0+rl-6}" width="${Math.max(0,gw)}" height="12" fill="#F2B705"/>`;
 
       // 1) Távolság a közelebbi saroktól: valódi mérővonal-csík (kis merőleges végjelekkel), a cm-érték
@@ -1339,28 +1346,23 @@ function renderSketch(){
         }
       }
     }
-    {
-      const glQty = gateLightQtyEff();
-      if(glQty>0){
-        const gw = gwCm*scale;
-        const arr = document.getElementById('gateLightArrangement').value;
-        const lightSize=7, gateBarY=y0+rl;
-        if(arr==='sides'){
-          // 1 db: középen egyetlen jel; 2 db: két oldalon; több: egyenletesen elosztva
-          for(let i=0;i<glQty;i++){
-            let cx;
-            if(glQty===1) cx = firstGateX+gw/2;
-            else if(glQty===2) cx = i===0 ? firstGateX+3+lightSize/2 : firstGateX+gw-3-lightSize/2;
-            else cx = firstGateX+3+lightSize/2 + i*((gw-6-lightSize)/(glQty-1));
-            gateEls += `<rect x="${cx-lightSize/2}" y="${gateBarY-lightSize/2}" width="${lightSize}" height="${lightSize}" fill="#6fb7e0"/>`;
-          }
-        } else {
-          const stackX = arr==='left-stack' ? firstGateX+3 : firstGateX+gw-lightSize-3;
-          for(let i=0;i<glQty;i++){
-            gateEls += `<rect x="${stackX}" y="${gateBarY-lightSize/2-i*(lightSize+3)}" width="${lightSize}" height="${lightSize}" fill="#6fb7e0"/>`;
-          }
+    const glQty = gateLightQtyEff();
+    const arrangement = document.getElementById('gateLightArrangement').value;
+    if (glQty > 0 && arrangement) {
+      const lightSize = 7;
+      gateStartCms.forEach(startCm => {
+        const left = Math.max(x0, x0 + startCm * scale);
+        const right = Math.min(x0 + rw, x0 + (startCm + gwCm) * scale);
+        const minX = left + 3;
+        const maxX = right - lightSize - 3;
+        const baseY = y0 + rl - lightSize / 2;
+        for (let index = 0; index < glQty; index++) {
+          const x = arrangement === 'left-stack' ? minX : arrangement === 'right-stack' ? maxX
+            : glQty === 1 ? (minX + maxX) / 2 : minX + index * (maxX - minX) / (glQty - 1);
+          const y = arrangement === 'sides' ? baseY : baseY - index * (lightSize + 3);
+          gateEls += `<rect x="${x}" y="${y}" width="${lightSize}" height="${lightSize}" fill="#6fb7e0"/>`;
         }
-      }
+      });
     }
   }
 
@@ -1909,6 +1911,7 @@ function updateMissingDataIndicators(){
 }
 
 function refreshAll(){
+  updateGateLightArrangement();
   updateHeightDisplay();
   updateColorVisibility();
   const isSideSlope = (document.getElementById('roofType').value==='spad jobbra' || document.getElementById('roofType').value==='spad balra');
@@ -2065,8 +2068,9 @@ function buildSummary(){
       gateTxt += ', elhelyezés: automatikus, egyenletesen elosztva';
     }
     if(gateLightQtyEff()>0){
-      const arrNames={'sides':'kapu két oldalán, egy szinten','left-stack':'kapu bal oldalán, egymás alatt','right-stack':'kapu jobb oldalán, egymás alatt'};
-      gateTxt += ', bevilágító: '+g('gateLightQty').value+' db/kapu, '+arrNames[g('gateLightArrangement').value]+', keretszín: '+colorLabel('gateLightColor');
+      const single = gateLightQtyEff() === 1;
+      const arrNames = { sides: single ? 'középen' : 'jobb és bal oldalon, egy szinten', 'left-stack': single ? 'bal oldalon' : 'bal oldalon, egymás alatt', 'right-stack': single ? 'jobb oldalon' : 'jobb oldalon, egymás alatt' };
+      gateTxt += ', bevilágító: '+g('gateLightQty').value+' db/kapu, '+(arrNames[g('gateLightArrangement').value] || 'elhelyezés nincs megadva')+', keretszín: '+colorLabel('gateLightColor');
     }
   }
 
@@ -2152,6 +2156,14 @@ document.getElementById('submitBtn').addEventListener('click', ()=>{
   if(document.getElementById('canopyYes').checked){
     if(document.getElementById('canopyBackWall').value!=='none') requiredColorFields.push('colorCanopyBack');
     if(document.getElementById('canopySideWall').value!=='none') requiredColorFields.push('colorCanopySide');
+  }
+  const arrangement = document.getElementById('gateLightArrangement');
+  const gateLightCount = gateLightQtyEff();
+  if (state.gateType !== 'none' && gateLightCount > 0 && (!arrangement.value || (gateLightCount === 1 && arrangement.value === 'sides'))) {
+    arrangement.closest('details').open = true;
+    arrangement.focus();
+    alert('Kérjük, válassza ki a kapubevilágító elhelyezését.');
+    return;
   }
   const missingColors = requiredColorFields.filter(id=>{
     const el = document.getElementById(id);

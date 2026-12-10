@@ -336,7 +336,11 @@ function buildOrderFields(fd, lang, includeEmpty, prevFd){
         hu: { sides: 'Kapu két oldalán, egy szinten', 'left-stack': 'Kapu bal oldalán, egymás alatt', 'right-stack': 'Kapu jobb oldalán, egymás alatt' },
         pl: { sides: 'Po obu stronach bramy, na jednym poziomie', 'left-stack': 'Po lewej stronie bramy, jeden nad drugim', 'right-stack': 'Po prawej stronie bramy, jeden nad drugim' },
       };
-      const arrangementKey = fd.gateLightArrangement || 'sides';
+      if (glQty === 1) {
+        arrangementOptions.hu = { sides: 'Középen', 'left-stack': 'Bal oldalon', 'right-stack': 'Jobb oldalon' };
+        arrangementOptions.pl = { sides: 'Pośrodku', 'left-stack': 'Po lewej stronie', 'right-stack': 'Po prawej stronie' };
+      }
+      const arrangementKey = fd.gateLightArrangement ?? 'sides';
       items.push(
         E(lang==='pl'?'Świetlik w bramie (szt./bramę)':'Bevilágító a kapun (db/kapu)', glQty, 'gateLightQty', glQty, 'number'),
         ESEL(lang==='pl'?'Kolor ramki świetlika w bramie':'Kapu-bevilágító keretszíne', 'gateLightColor', fd.gateLightColor || '', frameColorOptions(LIGHT_COLOR_CODES, lang, fd.gateLightColor), colorName(fd.gateLightColor, lang)),
