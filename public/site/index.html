@@ -360,7 +360,7 @@ footer.notice{max-width:1240px;margin:0 auto;padding:0 20px 60px;color:#7a828a;f
                 <option>T7 – vízszintes</option>
                 <option>T7 – függőleges</option>
               </select>
-              <div class="hint" id="gatePatternRestrictionHint" style="display:none">Kétszárnyú kapunál a "Széles vízszintes" minta csak Horganyzott zárt profil szerkezettel választható.</div>
+              <div class="hint" id="gatePatternRestrictionHint" style="display:none">A T7 vízszintes kapuminta horganyzott zárt profil szerkezettel választható.</div>
             </label>
             <div></div>
           </div>
@@ -381,6 +381,7 @@ footer.notice{max-width:1240px;margin:0 auto;padding:0 20px 60px;color:#7a828a;f
           <div class="toggle-extra" id="gateLightExtra">
             <div class="grid2">
               <label class="field"><span>Hány darab / kapu</span><input type="number" id="gateLightQty" value="1" min="0"></label>
+              <label class="field"><span>Bevilágító keretszíne</span><select id="gateLightColor"><option value="">— Válasszon színt —</option><option value="RAL9005">Fekete</option><option value="RAL9010">Fehér</option><option value="GRAFIT">Grafit</option><option value="BARNA">Barna</option><option value="LIGHT_BROWN">Világosbarna</option></select></label>
               <label class="field"><span>Elrendezés</span>
                 <select id="gateLightArrangement">
                   <option value="sides">Kapu két oldalán, egy szinten</option>
@@ -436,7 +437,7 @@ footer.notice{max-width:1240px;margin:0 auto;padding:0 20px 60px;color:#7a828a;f
           <div class="toggle-extra" id="winOpeningPosField" style="display:none"><div id="winOpeningPosList"></div></div>
 
           <div class="qty-line"><div class="lbl">Ablakbetét / bevilágító (60×27 cm, db)<small class="hint" style="margin:0">≈16 600 Ft/db</small></div><input type="number" id="skylight" value="0" min="0"></div>
-          <div class="toggle-extra" id="skylightPosField"><div id="skylightPosList"></div></div>
+          <div class="toggle-extra" id="skylightPosField"><label class="field"><span>Fali bevilágító keretszíne</span><select id="skylightColor"><option value="">— Válasszon színt —</option><option value="RAL9005">Fekete</option><option value="RAL9010">Fehér</option><option value="GRAFIT">Grafit</option><option value="BARNA">Barna</option><option value="LIGHT_BROWN">Világosbarna</option></select></label><div id="skylightPosList"></div></div>
         </div>
       </div>
     </details>
@@ -481,7 +482,8 @@ footer.notice{max-width:1240px;margin:0 auto;padding:0 20px 60px;color:#7a828a;f
           <label class="field"><span class="color-label">Oldalfal szegély színe</span><select id="colorWallTrim" class="color-select"></select></label>
         </div>
         <label class="field color-field" id="colorGateField"><span class="color-label">Kapu színe</span><select id="colorGate" class="color-select"></select></label>
-        <label class="field color-field" id="colorWindowField"><span class="color-label">Ablak színe</span><select id="colorWindow" class="color-select"></select></label>
+        <label class="field color-field" id="colorWindowField"><span class="color-label">Bukó ablak színe</span><select id="colorWindow" class="color-select"></select></label>
+        <label class="field" id="colorWindow50150Field" style="display:none"><span>Fix ablak (50×150 cm) keretszíne</span><select id="colorWindow50150"><option value="">— Válasszon színt —</option><option value="RAL9005">Fekete</option><option value="RAL9010">Fehér</option><option value="GRAFIT">Grafit</option><option value="BARNA">Barna</option><option value="WINCH">Winchester</option><option value="GOLDOAK">Aranytölgy</option><option value="WALNUT">Dió</option></select></label>
         <label class="field color-field" id="colorDoorField"><span class="color-label">Személyi bejáró színe</span><select id="colorDoor" class="color-select"></select></label>
       </div>
     </details>
@@ -746,6 +748,9 @@ function captureFormState(){
   return data;
 }
 function applyFormState(data){
+  if (data.colorWindow50150 === undefined && data.colorWindow) {
+    data = {...data, colorWindow50150: data.colorWindow === 'RAL7016-M' ? 'GRAFIT' : data.colorWindow};
+  }
   // --- Visszamenőleges kompatibilitás -------------------------------------------------
   // A Típusgarázs-szerkesztő (admin/type-editor.html) még a RÉGI, egyetlen válaszfalas
   // mezőnevekkel menti a form_data-t (wallYes, wallLength, wallCorner, wallPosition,
@@ -1116,8 +1121,8 @@ document.getElementById('custInvoice').addEventListener('change', e=>document.ge
 // ---------------------------------------------------------------
 function updateColorVisibility(){
   document.getElementById('colorGateField').classList.toggle('show', state.gateType!=='none');
-  const winCount = ['win8060','win50150'].reduce((s,id)=>s+(parseInt(document.getElementById(id).value)||0),0);
-  document.getElementById('colorWindowField').classList.toggle('show', winCount>0);
+  document.getElementById('colorWindowField').classList.toggle('show', Number(document.getElementById('win8060').value) > 0);
+  document.getElementById('colorWindow50150Field').style.display = Number(document.getElementById('win50150').value) > 0 ? '' : 'none';
   document.getElementById('colorDoorField').classList.toggle('show', document.getElementById('personalDoorYes').checked);
 }
 ['win8060','win50150'].forEach(id=>{
@@ -1880,7 +1885,7 @@ function updateMissingDataIndicators(){
     {id:'colorWall', required: true},
     {id:'colorWallTrim', required: true},
     {id:'colorGate', required: state.gateType!=='none'},
-    {id:'colorWindow', required: ((parseInt(document.getElementById('win8060').value)||0)+(parseInt(document.getElementById('win50150').value)||0)) > 0},
+    {id:'colorWindow', required: Number(document.getElementById('win8060').value) > 0},
     {id:'colorDoor', required: document.getElementById('personalDoorYes').checked},
     {id:'gutterColor', required: document.getElementById('gutterYes').checked},
     {id:'colorCanopyBack', required: document.getElementById('canopyYes').checked && document.getElementById('canopyBackWall').value!=='none'},
@@ -1971,16 +1976,14 @@ function refreshAll(){
 
   document.getElementById('structureSurchargeHint').style.display = (document.getElementById('structureType').value==='zartprofil') ? 'block' : 'none';
 
-  // Kétszárnyú kapunál a "Széles vízszintes" minta csak Horganyzott zárt profil szerkezettel választható
   const gatePatternEl = document.getElementById('gatePattern');
   const structureIsZartprofil = document.getElementById('structureType').value==='zartprofil';
-  const gatePatternRestricted = (state.gateType==='dwuskrz' && !structureIsZartprofil);
+  const gatePatternRestricted = !structureIsZartprofil;
   document.getElementById('gatePatternRestrictionHint').style.display = gatePatternRestricted ? 'block' : 'none';
 
-  document.getElementById('gateWideOpt').disabled = gatePatternRestricted;
-  if(gatePatternRestricted && gatePatternEl.value==='Széles vízszintes'){
-    gatePatternEl.value = 'T7 – vízszintes';
-  }
+  const horizontalT7 = Array.from(gatePatternEl.options).find(option => option.value === 'T7 – vízszintes');
+  horizontalT7.disabled = gatePatternRestricted;
+  if (gatePatternRestricted && gatePatternEl.value === horizontalT7.value) gatePatternEl.value = 'T7 – függőleges';
 
   checkMandatoryWall();
   validateWalls();
@@ -2063,7 +2066,9 @@ function buildSummary(){
   if(wo) extras.push('Ablaknyílás: '+wo+' db\n    '+unitPositionsTxt(wo,'winOpening').join('\n    '));
   if(sky) extras.push('Ablakbetét / bevilágító (60×27 cm): '+sky+' db\n    '+unitPositionsTxt(sky,'skylight').join('\n    '));
 
-  if(w1+w4>0) extras.push('Ablak színe: '+colorLabel('colorWindow'));
+  if(w1>0) extras.push('Bukó ablak színe: '+colorLabel('colorWindow'));
+  if(w4>0) extras.push('Fix ablak színe: '+colorLabel('colorWindow50150'));
+  if(sky>0) extras.push('Fali bevilágító keretszíne: '+colorLabel('skylightColor'));
 
   let gateTxt='Nincs';
   if(state.gateType!=='none'){
@@ -2084,7 +2089,7 @@ function buildSummary(){
     }
     if(gateLightQtyEff()>0){
       const arrNames={'sides':'kapu két oldalán, egy szinten','left-stack':'kapu bal oldalán, egymás alatt','right-stack':'kapu jobb oldalán, egymás alatt'};
-      gateTxt += ', bevilágító: '+g('gateLightQty').value+' db/kapu, '+arrNames[g('gateLightArrangement').value];
+      gateTxt += ', bevilágító: '+g('gateLightQty').value+' db/kapu, '+arrNames[g('gateLightArrangement').value]+', keretszín: '+colorLabel('gateLightColor');
     }
   }
 
@@ -2161,8 +2166,10 @@ document.getElementById('submitBtn').addEventListener('click', ()=>{
   // Minden jelenleg releváns (látható) szín mezőnél kötelező a tényleges választás
   const requiredColorFields = ['colorRoof','colorRoofTrim','colorWall','colorWallTrim'];
   if(state.gateType!=='none') requiredColorFields.push('colorGate');
-  const winQtySum = (parseInt(document.getElementById('win8060').value)||0)+(parseInt(document.getElementById('win50150').value)||0);
-  if(winQtySum>0) requiredColorFields.push('colorWindow');
+  if(Number(document.getElementById('win8060').value)>0) requiredColorFields.push('colorWindow');
+  if(Number(document.getElementById('win50150').value)>0) requiredColorFields.push('colorWindow50150');
+  if(Number(document.getElementById('skylight').value)>0) requiredColorFields.push('skylightColor');
+  if(state.gateType!=='none' && gateLightQtyEff()>0) requiredColorFields.push('gateLightColor');
   if(document.getElementById('personalDoorYes').checked) requiredColorFields.push('colorDoor');
   if(document.getElementById('gutterYes').checked) requiredColorFields.push('gutterColor');
   if(document.getElementById('canopyYes').checked){

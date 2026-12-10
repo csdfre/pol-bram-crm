@@ -6,6 +6,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../../db');
 const email = require('../services/email');
 const { calculateQuote } = require('../services/pricing');
+const { normalizeGatePattern } = require('../services/gatePattern');
 const { generateOrderFormPdf, buildOrderFields, sectionHtml, editableSectionHtml, prepareColleagueSketch, priceCardHtml, UNIT_TOGGLE_CSS, UNIT_TOGGLE_SCRIPT } = require('../services/pdf');
 const { CURRENT_CONSENT_VERSION } = require('../services/consent');
 const { resolveDeliveryAddress } = require('../services/deliveryLocation');
@@ -69,7 +70,7 @@ router.post('/submit', async (req, res) => {
          accept_token, satisfaction_token, complaint_token, garage_type_used, consent_accepted_at, consent_version, install_availability_date)
       VALUES (?, ?, 'ajanlatra_var', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(now, now, name, phone, custEmail, zip, city, address,
-      JSON.stringify(formData || {}), summaryText || '', sketchSvg || '',
+      JSON.stringify(normalizeGatePattern(formData || {})), summaryText || '', sketchSvg || '',
       acceptToken, satisfactionToken, complaintToken, garageTypeUsed || null, now, CURRENT_CONSENT_VERSION,
       installAvailabilityDate || null);
 
@@ -180,7 +181,7 @@ router.post('/colleague/:token/save', async (req, res) => {
   const c = db.prepare('SELECT * FROM customers WHERE colleague_token = ?').get(req.params.token);
   if (!c) return res.status(404).json({ error: 'Nieprawidłowy link.' });
   const { name, phone, email: custEmail, zip, city, address, formData } = req.body;
-  const merged = { ...JSON.parse(c.form_data || '{}'), ...(formData || {}) };
+  const merged = normalizeGatePattern({ ...JSON.parse(c.form_data || '{}'), ...(formData || {}) });
   if (merged.__gateType) merged.gateType = merged.__gateType; // szinkronban tartjuk a két kulcsot
   const quote = calculateQuote(merged);
   let newSketchSvg = c.sketch_svg;
@@ -296,7 +297,7 @@ router.post('/modify-offer/:token/save', async (req, res) => {
   const c = db.prepare('SELECT * FROM customers WHERE accept_token = ?').get(req.params.token);
   if (!c) return res.status(404).json({ error: 'A hivatkozás nem érvényes.' });
   const { formData, note } = req.body;
-  const merged = { ...JSON.parse(c.form_data || '{}'), ...(formData || {}) };
+  const merged = normalizeGatePattern({ ...JSON.parse(c.form_data || '{}'), ...(formData || {}) });
   if (merged.__gateType) merged.gateType = merged.__gateType; // szinkronban tartjuk a két kulcsot
   const quote = calculateQuote(merged);
   const now = new Date().toISOString();

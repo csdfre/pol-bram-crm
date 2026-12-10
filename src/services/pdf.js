@@ -118,6 +118,7 @@ const COLOR_NAMES = {
   GOLDOAK: { hu: 'Arany tölgy', pl: 'Złoty dąb' },
   GRAFIT: { hu: 'Grafit', pl: 'Grafit' },
   BARNA: { hu: 'Barna', pl: 'Brązowy' },
+  LIGHT_BROWN: { hu: 'Világosbarna', pl: 'Jasny brąz' },
 };
 function colorName(code, lang){
   if(!code) return VALUE_NONE[lang];
@@ -152,9 +153,19 @@ function patternName(p, lang){
 function buildOptions(dict, lang){
   return Object.entries(dict).map(([code, names]) => [code, names[lang] || code]);
 }
-const COLOR_OPTIONS = { hu: buildOptions(COLOR_NAMES,'hu'), pl: buildOptions(COLOR_NAMES,'pl') };
+const COLOR_OPTIONS = {
+  hu: buildOptions(COLOR_NAMES, 'hu').filter(([code]) => code !== 'LIGHT_BROWN'),
+  pl: buildOptions(COLOR_NAMES, 'pl').filter(([code]) => code !== 'LIGHT_BROWN'),
+};
 // Az ablak és az ereszcsatorna csak egy szűkített szín-választékot kínál (ugyanaz, mint az ügyfél-oldali formon)
 const WINDOW_COLOR_CODES = ['RAL9005','RAL7016-M','RAL9010','WALNUT','GOLDOAK','WINCH'];
+const LIGHT_COLOR_CODES = ['RAL9005','RAL9010','GRAFIT','BARNA','LIGHT_BROWN'];
+const FIXED_WINDOW_COLOR_CODES = ['RAL9005','RAL9010','GRAFIT','BARNA','WINCH','GOLDOAK','WALNUT'];
+function frameColorOptions(codes, lang, value) {
+  const options = [['', VALUE_NONE[lang]], ...codes.map(code => [code, colorName(code, lang)])];
+  if (value && !codes.includes(value)) options.push([value, colorName(value, lang)]);
+  return options;
+}
 const GUTTER_COLOR_CODES = ['GRAFIT','BARNA'];
 function filterOptions(fullOptions, codes){
   return fullOptions.filter(([code]) => codes.includes(code));
@@ -328,6 +339,7 @@ function buildOrderFields(fd, lang, includeEmpty, prevFd){
       const arrangementKey = fd.gateLightArrangement || 'sides';
       items.push(
         E(lang==='pl'?'Świetlik w bramie (szt./bramę)':'Bevilágító a kapun (db/kapu)', glQty, 'gateLightQty', glQty, 'number'),
+        ESEL(lang==='pl'?'Kolor ramki świetlika w bramie':'Kapu-bevilágító keretszíne', 'gateLightColor', fd.gateLightColor || '', frameColorOptions(LIGHT_COLOR_CODES, lang, fd.gateLightColor), colorName(fd.gateLightColor, lang)),
         ESEL(lang==='pl'?'Rozmieszczenie świetlika w bramie':'Bevilágító elhelyezkedése a kapun', 'gateLightArrangement', arrangementKey,
           Object.entries(arrangementOptions[lang]).map(([k,v])=>[k,v]), arrangementOptions[lang][arrangementKey] || arrangementKey),
       );
@@ -447,14 +459,10 @@ function buildOrderFields(fd, lang, includeEmpty, prevFd){
 
   const win50150Count = parseInt(fd.win50150)||0;
   if(win50150Count>0 || includeEmpty){
-    // FONTOS: a "colorWindow" egyetlen, közös beállítás minden ablaktípusra (bukó + fix ablak is
-    // ugyanabban a színben készül) — ITT SZÁNDÉKOSAN nem szerkeszthető (nincs data-key rajta), mert
-    // ha mindkét szekció ugyanazt a mezőt szerkeszthetővé tenné, mentéskor a kettő közül a DOM-ban
-    // KÉSŐBB álló (ez a szekció) mindig felülírta volna a "Bukó ablak" szekcióban beállított színt —
-    // pontosan ez okozta, hogy a szín visszaállt mentés után.
+    const fixedColor = fd.colorWindow50150 ?? fd.colorWindow ?? '';
     sections.push({ section: lang==='pl'?'Okno stałe 50×150':'Fix ablak (50×150)', items: [
       E(lang==='pl'?'Ilość (szt.)':'Darabszám', win50150Count, 'win50150', win50150Count, 'number'),
-      E(L('windowColor')+(lang==='pl'?' (patrz wyżej: Okno uchylne)':' (lásd fent: Bukó ablak)'), colorName(fd.colorWindow||'RAL9005', lang)),
+      ESEL(L('windowColor'), 'colorWindow50150', fixedColor, frameColorOptions(FIXED_WINDOW_COLOR_CODES, lang, fixedColor), colorName(fixedColor, lang)),
       ...placementRows('win50150', win50150Count),
     ], isEmpty: win50150Count===0 });
   }
@@ -466,6 +474,7 @@ function buildOrderFields(fd, lang, includeEmpty, prevFd){
     // szerepelt, mert mindhárom ebből a listából dolgozik. Most már itt is szerepel.
     sections.push({ section: S('skylight'), items: [
       E(lang==='pl'?'Ilość (szt.)':'Darabszám', skylightCount, 'skylight', skylightCount, 'number'),
+      ESEL(lang==='pl'?'Kolor ramki świetlika w ścianie':'Fali bevilágító keretszíne', 'skylightColor', fd.skylightColor || '', frameColorOptions(LIGHT_COLOR_CODES, lang, fd.skylightColor), colorName(fd.skylightColor, lang)),
       ...placementRows('skylight', skylightCount),
     ], isEmpty: skylightCount===0 });
   }

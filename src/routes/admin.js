@@ -6,6 +6,7 @@ const { v4: uuidv4 } = require('uuid');
 const db = require('../../db');
 const requireAuth = require('../middleware/requireAuth');
 const { calculateQuote } = require('../services/pricing');
+const { normalizeGatePattern } = require('../services/gatePattern');
 const { generateOrderFormPdf, buildOrderFields, sectionHtml, sectionHtmlEmail, editableSectionHtml, renderSketchToPngBuffer, LOGO_B64, UNIT_TOGGLE_CSS, UNIT_TOGGLE_SCRIPT } = require('../services/pdf');
 const email = require('../services/email');
 const { buildColleagueReportBuffer } = require('../services/colleagueExcel');
@@ -84,7 +85,7 @@ router.put('/customers/:id', (req, res) => {
       form_data=?, summary_text=?, sketch_svg=?, install_availability_date=?, updated_at=?
     WHERE id=?
   `).run(name, phone, custEmail, zip, city, address,
-    JSON.stringify(formData || {}), summaryText || '', sketchSvg || '',
+    JSON.stringify(normalizeGatePattern(formData || {})), summaryText || '', sketchSvg || '',
     installAvailabilityDate || null, new Date().toISOString(), req.params.id);
   res.json({ ok: true });
 });
@@ -296,7 +297,7 @@ router.post('/customers/:id/update-form-data', async (req, res) => {
   const c = db.prepare('SELECT * FROM customers WHERE id = ?').get(req.params.id);
   if (!c) return res.status(404).json({ error: 'Nem található.' });
   const { name, phone, email: custEmail, zip, city, address, formData } = req.body;
-  const merged = { ...JSON.parse(c.form_data || '{}'), ...(formData || {}) };
+  const merged = normalizeGatePattern({ ...JSON.parse(c.form_data || '{}'), ...(formData || {}) });
   if (merged.__gateType) merged.gateType = merged.__gateType;
   let newSketchSvg = c.sketch_svg;
   try {
