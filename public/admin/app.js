@@ -729,6 +729,7 @@ function currentStatsRange(){
 
 async function loadStats(){
   const { from, to } = currentStatsRange();
+  loadSettlement(from, to);
   const data = await api(`/admin/stats/summary?from=${from}&to=${to}`);
   const box = document.getElementById('statsSummary');
   const statOptions = Object.entries(STATUS_LABELS).map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
@@ -757,6 +758,38 @@ async function loadStats(){
       </div>
     </div>
   `;
+}
+
+let settlementRequest = 0;
+async function loadSettlement(from, to) {
+  const request = ++settlementRequest;
+  const box = document.getElementById('settlementResult');
+  if (from === '1970-01-01' && to === '2999-12-31') {
+    box.textContent = 'Válassz hónapot vagy adj meg egy napot vagy dátumtartományt.';
+    return;
+  }
+  if (from === '1970-01-01') from = to;
+  if (to === '2999-12-31') to = from;
+  box.textContent = 'Elszámolás betöltése…';
+  try {
+    const data = await api('/admin/stats/settlement?' + new URLSearchParams({ from, to }));
+    if (request !== settlementRequest) return;
+    const ft = amount => amount.toLocaleString('hu-HU') + ' Ft';
+    const rows = data.rows.map(row => `<tr><td>${esc(row.date)}</td><td>${esc(row.name)}</td><td>${row.netHuf === null ? 'Nincs nettó érték' : ft(row.netHuf)}</td></tr>`).join('');
+    box.innerHTML = `
+      <p>${esc(from)} – ${esc(to)} · ${data.rows.length} telepítés</p>
+      <table class="customer-table"><thead><tr><th>Telepítés napja</th><th>Ügyfél</th><th>Nettó érték</th></tr></thead>
+        <tbody>${rows || '<tr><td colspan="3">Ebben az időszakban nincs rögzített telepítés.</td></tr>'}</tbody>
+      </table>
+      <p><strong>Nettó bevétel: ${ft(data.totalNet)}</strong></p>
+      <p>7% × ${ft(data.baseAtSeven)} = ${ft(data.commissionAtSeven)}<br>
+         5% × ${ft(data.baseAtFive)} = ${ft(data.commissionAtFive)}</p>
+      <p><strong>Elszámolás összesen: ${ft(data.totalCommission)}</strong></p>
+      ${data.unknownNetCount ? `<p>${data.unknownNetCount} rendelés nettó értéke hiányzik az összegzésből.</p>` : ''}
+      ${data.undatedCount ? `<p>${data.undatedCount} lezárt rendeléshez hiányzik az elszámoláshoz használható dátum.</p>` : ''}`;
+  } catch (error) {
+    if (request === settlementRequest) box.textContent = error.message;
+  }
 }
 
 function statCard(label, value){

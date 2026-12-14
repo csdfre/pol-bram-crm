@@ -75,4 +75,84 @@ router.get('/by-status', (req, res) => {
   res.json(result);
 });
 
+const settlementDateFormat = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest' });
+const settlementLimit = 5_000_000;
+
+function localSettlementDate(timestamp) {
+  if (!timestamp) return null;
+  const time = Date.parse(timestamp);
+  return Number.isFinite(time) ? settlementDateFormat.format(time) : null;
+}
+
+function settlementNet(row) {
+  let quote;
+  try {
+    quote = JSON.parse(row.price_breakdown || '{}') || {};
+  } catch {
+    return null;
+  }
+  if (!quote.manuallyEdited) {
+    return Number.isFinite(quote.totalHUF) && quote.totalHUF > 0 ? Math.round(quote.totalHUF) : null;
+  }
+  if (!Number.isFinite(quote.displayTotal) || quote.displayTotal <= 0) return null;
+  if (quote.displayLabel === 'nettó' || quote.vatRequested === true) return Math.round(quote.displayTotal);
+  if (quote.displayLabel === 'bruttó' || quote.vatRequested === false) {
+    const rate = Number.isFinite(quote.vatRate) && quote.vatRate >= 0 ? quote.vatRate : 0.27;
+    return Math.round(quote.displayTotal / (1 + rate));
+  }
+  return null;
+}
+
+router.get('/settlement', (req, res) => {
+  const { from, to } = req.query;
+  const isDate = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+    Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  if (!isDate(from) || !isDate(to) || from > to) {
+    return res.status(400).json({ error: 'Adj meg érvényes napi, havi vagy dátumtartományos időszakot.' });
+  }
+
+  const today = settlementDateFormat.format(new Date());
+  const customers = db.prepare(`
+    SELECT c.id, c.name, c.price_breakdown, c.delivery_completed_at, c.delivery_date,
+           l.installed_at, l.notified_at
+    FROM customers c
+    LEFT JOIN (
+      SELECT customer_id, MIN(changed_at) AS installed_at,
+             MIN(CASE WHEN note = 'Garázs telepítve, értesítés kiküldve' THEN changed_at END) AS notified_at
+      FROM status_log WHERE status = 'telepitve' GROUP BY customer_id
+    ) l ON l.customer_id = c.id
+    WHERE c.status = 'telepitve' OR NULLIF(c.delivery_completed_at, '') IS NOT NULL OR l.installed_at IS NOT NULL
+  `).all();
+
+  const rows = [];
+  let undatedCount = 0;
+  let unknownNetCount = 0;
+  let totalNet = 0;
+  for (const customer of customers) {
+    const loggedDate = localSettlementDate(customer.installed_at);
+    const scheduledDate = isDate(customer.delivery_date) && customer.delivery_date <= (loggedDate || today)
+      ? customer.delivery_date : null;
+    const date = localSettlementDate(customer.delivery_completed_at) ||
+      localSettlementDate(customer.notified_at) || scheduledDate || loggedDate;
+    if (!date) {
+      undatedCount++;
+      continue;
+    }
+    if (date < from || date > to) continue;
+
+    const netHuf = settlementNet(customer);
+    if (netHuf === null) unknownNetCount++;
+    else totalNet += netHuf;
+    rows.push({ id: customer.id, name: customer.name, date, netHuf });
+  }
+  rows.sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id);
+
+  const baseAtSeven = Math.min(totalNet, settlementLimit);
+  const baseAtFive = Math.max(0, totalNet - settlementLimit);
+  const commissionAtSeven = Math.round(baseAtSeven * 7 / 100);
+  const commissionAtFive = Math.round(baseAtFive * 5 / 100);
+  res.json({ rows, totalNet, baseAtSeven, baseAtFive, commissionAtSeven, commissionAtFive,
+    totalCommission: commissionAtSeven + commissionAtFive, unknownNetCount, undatedCount });
+});
+
 module.exports = router;
