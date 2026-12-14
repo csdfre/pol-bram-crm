@@ -26,17 +26,32 @@ const invoiceUpload = multer({
 // ---------------------------------------------------------------
 // Ügyfelek listája
 // ---------------------------------------------------------------
+const deliveryClock = new Intl.DateTimeFormat('sv-SE', {
+  timeZone: 'Europe/Budapest',
+  year: 'numeric', month: '2-digit', day: '2-digit',
+  hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
 router.get('/customers', (req, res) => {
+  const local = Object.fromEntries(deliveryClock.formatToParts(new Date()).map(({ type, value }) => [type, value]));
+  const today = `${local.year}-${local.month}-${local.day}`;
+  const now = `${local.hour}:${local.minute}:${local.second}`;
   const rows = db.prepare(`
     SELECT id, created_at, status, name, address, zip, city, phone, email, price_huf, customer_edited_at, status_alert_at, status_alert_note,
            CASE
              WHEN status = 'telepitve' OR (delivery_completed_at IS NOT NULL AND delivery_completed_at <> '')
                THEN 'telepitve'
-             WHEN delivery_date IS NOT NULL AND delivery_date <> '' THEN 'kiszallitasra_var'
+             WHEN delivery_date <> '' AND (
+               delivery_date < @today OR (
+                 delivery_date = @today
+                 AND trim(delivery_time) GLOB '[0-2][0-9]:[0-5][0-9]'
+                 AND time(trim(delivery_time)) <= @now
+               )
+             ) THEN 'kiszallitasra_var'
              ELSE status
            END AS status_group
     FROM customers ORDER BY updated_at DESC
-  `).all();
+  `).all({ today, now });
   res.json(rows);
 });
 
