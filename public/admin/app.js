@@ -582,7 +582,7 @@ function switchTab(tab){
   if(tab==='emails') loadEmailTemplates();
   if(tab==='pricing') loadPricingConfig();
   if(tab==='stats') loadStats();
-  if(tab==='deliveries') loadDeliveries();
+  if(tab==='deliveries') loadDeliveries({ resetDate: true });
 }
 
 async function loadGarageTypes(){
@@ -839,14 +839,14 @@ checkSession();
 // Kiszállítási lista
 // ---------------------------------------------------------------
 let lastDeliveries = [];
-async function loadDeliveries() {
+async function loadDeliveries({ resetDate = false } = {}) {
   const data = await api('/admin/deliveries');
   lastDeliveries = data.deliveries;
-  populateDeliveryDateFilter();
+  populateDeliveryDateFilter(resetDate);
   renderDeliveryTable(lastDeliveries);
 }
 
-function populateDeliveryDateFilter() {
+function populateDeliveryDateFilter(resetDate) {
   const select = document.getElementById('deliveryDateFilter');
   const uniqueDates = [...new Set(lastDeliveries.map(c => c.delivery_date))].filter(Boolean).sort();
   const previousValue = select.value;
@@ -855,16 +855,13 @@ function populateDeliveryDateFilter() {
       const count = lastDeliveries.filter(c => c.delivery_date === d).length;
       return `<option value="${d}">${new Date(d).toLocaleDateString('hu-HU')} (${count} fuvar)</option>`;
     }).join('');
-  // Ha az előzőleg kiválasztott nap még mindig létezik a listában, maradjunk azon — egyébként a
-  // legközelebbi napra álljon rá alapértelmezetten (SOSE "összes nap" legyen az alapértelmezés,
-  // nehogy véletlenül összekeveredjenek a különböző napok fuvarjai egy nézetben).
-  if (previousValue && uniqueDates.includes(previousValue)) {
+  if (!resetDate && (previousValue === '__all__' || uniqueDates.includes(previousValue))) {
     select.value = previousValue;
-  } else if (uniqueDates.length) {
-    select.value = uniqueDates[0];
-  } else {
-    select.value = '__all__';
+    return;
   }
+
+  const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Budapest' }).format(new Date());
+  select.value = uniqueDates.includes(today) ? today : (uniqueDates.at(-1) || '__all__');
 }
 
 function renderDeliveryTable(rows) {
