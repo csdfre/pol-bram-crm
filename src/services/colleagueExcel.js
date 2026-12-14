@@ -134,12 +134,17 @@ function buildWiataText(sections) {
   const l = val(canopySection, 'Długość', '—');
   const backWall = val(canopySection, 'Pokrycie tylnej ściany', null);
   const sideWall = val(canopySection, 'Pokrycie ściany bocznej', null);
-  let text = `${w} x ${l}`;
   const side = val(canopySection, 'Strona garażu', null);
-  if (side && side !== '—') text += ` / ${side}`;
-  if (backWall && backWall !== '—' && !/brak/i.test(backWall)) text += ` / ściana tylna: ${backWall}`;
-  if (sideWall && sideWall !== '—' && !/brak/i.test(sideWall)) text += ` / ściana boczna: ${sideWall}`;
-  return text;
+  const lines = [side && side !== '—' ? `${w} x ${l} / ${side}` : `${w} x ${l}`];
+  for (const [label, cover, colorLabel] of [
+    ['Ściana tylna', backWall, 'Kolor tylnej ściany'],
+    ['Ściana boczna', sideWall, 'Kolor ściany bocznej'],
+  ]) {
+    if (!cover || cover === '—' || /brak/i.test(cover)) continue;
+    const color = val(canopySection, colorLabel, '');
+    lines.push(`${label}: ${cover} / kolor: ${color && color !== '—' && !/^brak$/i.test(color) ? color : 'nie podano'}`);
+  }
+  return lines.join('\n');
 }
 
 function buildFilcRynnyText(sections) {
@@ -252,6 +257,7 @@ function buildBaseWorksheet(workbook) {
     [3, 'Adres montażu:', 15],
     [4, 'Cena:', 15],
     [5, 'Zaliczka (30%):', 15],
+    [6, 'Model garażu:', 22],
   ];
   simpleRows.forEach(([r, label, h]) => {
     ws.getCell(`A${r}`).value = label;
@@ -261,11 +267,9 @@ function buildBaseWorksheet(workbook) {
     ws.getRow(r).height = h;
   });
 
-  ws.getRow(6).height = 8; // spacer
-
   const contentRows = [
     [7, 'wymiar (front / długość)', 15, false],
-    [8, 'wiata (wymiar / umiejscowienie / panele)', 45, true],
+    [8, 'wiata (wymiar / umiejscowienie / rodzaj i kolor ścian)', 45, true],
     [9, 'dach (kolor / spad)', 15, false],
     [10, 'ściany (kolor / trapez)', 15, false],
     [11, 'brama (kolor / trapez/ rodzaj / umiejscowienie)', 45, true],
@@ -333,11 +337,13 @@ async function buildColleagueReportBuffer(customer) {
     ws.getCell('B5').value = `${advance.toLocaleString('pl-PL')} ft`;
   }
 
+  ws.getCell('B6').value = customer.garage_type_used?.trim() || 'Konfiguracja indywidualna';
+
   const widthM = (parseFloat(fd.width) || 0) / 100;
   const lengthM = (parseFloat(fd.length) || 0) / 100;
   const heightCm = fd.height || '213';
   ws.getCell('B7').value = `${widthM} x ${lengthM} (oldalmagasság ${heightCm} cm)`;
-  ws.getCell('B8').value = buildWiataText(sections);
+  setWrappedCell(ws, 'B8', 8, buildWiataText(sections));
   ws.getCell('B9').value = buildDachText(sections, fd);
   ws.getCell('B10').value = buildScianyText(sections);
   setWrappedCell(ws, 'B11', 11, buildBramaText(sections));
