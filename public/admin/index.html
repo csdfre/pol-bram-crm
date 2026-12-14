@@ -40,10 +40,12 @@
       <button class="tab-btn" id="tabEmails" onclick="switchTab('emails')">Email sablonok</button>
       <button class="tab-btn" id="tabPricing" onclick="switchTab('pricing')">Árazás</button>
       <button class="tab-btn" id="tabStats" onclick="switchTab('stats')">Statisztika</button>
+      <button class="tab-btn" id="tabAwaitingDelivery" onclick="switchTab('awaitingdelivery')">Kiszállításra vár</button>
       <button class="tab-btn" id="tabDeliveries" onclick="switchTab('deliveries')">Kiszállítás</button>
     </div>
 
     <div id="customersView">
+      <h3 id="awaitingDeliveryHeading" hidden>Kiszállításra vár</h3>
       <div style="margin-bottom:14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
         <input type="text" id="customerSearchInput" placeholder="Keresés név, email vagy telefonszám alapján..." oninput="filterCustomers()" style="width:100%;max-width:320px;padding:10px 14px;border:1px solid var(--line);border-radius:4px;font-size:0.9rem">
         <select id="customerStatusFilter" onchange="filterCustomers()" style="padding:10px 14px;border:1px solid var(--line);border-radius:4px;font-size:0.9rem">
@@ -183,6 +185,6 @@
   </div>
 </div>
 
-<script src="app.js"></script>
+<script src="app.js?v=awaiting-delivery"></script>
 </body>
 </html>

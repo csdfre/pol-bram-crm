@@ -89,17 +89,20 @@ async function loadCustomers() {
 
 function renderCustomerTable(rows) {
   const tbody = document.getElementById('customerTableBody');
-  tbody.innerHTML = rows.map(r => `
+  tbody.innerHTML = rows.map(r => {
+    const displayStatus = awaitingDeliveryView ? r.status : customerStatusGroup(r);
+    return `
     <tr>
       <td>${esc(r.name)} ${r.customer_edited_at ? `<span onclick="event.stopPropagation(); dismissEditedFlag(${r.id})" title="Kattints az eltüntetéshez" style="cursor:pointer;background:#F2B705;color:#20242A;font-size:0.68rem;font-weight:700;padding:2px 6px;border-radius:10px;margin-left:6px">MÓDOSÍTOTT ✕</span>` : ''} ${r.status_alert_at ? `<span onclick="event.stopPropagation(); dismissStatusAlert(${r.id})" title="${esc(r.status_alert_note||'')} — kattints az eltüntetéshez" style="cursor:pointer;background:#2F6B8F;color:#fff;font-size:0.68rem;font-weight:700;padding:2px 6px;border-radius:10px;margin-left:6px">🔔 ${esc(r.status_alert_note||'ÚJ ESEMÉNY')} ✕</span>` : ''}</td>
       <td>${esc(r.zip)} ${esc(r.city)}, ${esc(r.address)}</td>
       <td><a href="tel:${esc((r.phone||'').replace(/[^\d+]/g,''))}" onclick="event.stopPropagation()" style="color:#2F6B8F;text-decoration:none">${esc(r.phone)}</a></td>
       <td>${esc(r.email)}</td>
       <td>${new Date(r.created_at).toLocaleString('hu-HU')}</td>
-      <td><span class="status-pill status-${customerStatusGroup(r)}">${customerStatusGroupLabel(customerStatusGroup(r))}</span></td>
+      <td><span class="status-pill status-${displayStatus}">${customerStatusGroupLabel(displayStatus)}</span></td>
       <td><button class="link-btn" onclick="openDetail(${r.id})">Megnyitás</button></td>
     </tr>
-  `).join('') || '<tr><td colspan="7" style="color:#7a828a;text-align:center">Nincs találat.</td></tr>';
+  `;
+  }).join('') || '<tr><td colspan="7" style="color:#7a828a;text-align:center">Nincs találat.</td></tr>';
 }
 
 async function regenerateSketchInModal(){
@@ -124,11 +127,27 @@ async function dismissStatusAlert(id){
   loadCustomers();
 }
 
+const awaitingDeliveryStatuses = new Set([
+  'megrendelolap_elfogadva', 'megrendelolap_kikuldve', 'elolegszamla_kikuldve',
+]);
+let awaitingDeliveryView = false;
+
+function awaitingDeliveryCustomers(rows) {
+  const unique = new Map();
+  for (const customer of rows) {
+    if (awaitingDeliveryStatuses.has(customer.status) && customerStatusGroup(customer) !== 'telepitve') {
+      unique.set(customer.id, customer);
+    }
+  }
+  return [...unique.values()];
+}
+
 function filterCustomers() {
   const q = document.getElementById('customerSearchInput').value.trim().toLowerCase();
   const status = document.getElementById('customerStatusFilter').value;
   let filtered = allCustomers;
-  if (status) filtered = filtered.filter(r => customerStatusGroup(r) === status);
+  if (awaitingDeliveryView) filtered = awaitingDeliveryCustomers(filtered);
+  else if (status) filtered = filtered.filter(r => customerStatusGroup(r) === status);
   if (q) {
     filtered = filtered.filter(r =>
       (r.name || '').toLowerCase().includes(q) ||
@@ -536,10 +555,18 @@ async function setStatusManually() {
 }
 
 function switchTab(tab){
-  ['Customers','Types','Emails','Pricing','Stats','Deliveries'].forEach(t=>{
+  ['Customers','Types','Emails','Pricing','Stats','Deliveries','AwaitingDelivery'].forEach(t=>{
     document.getElementById('tab'+t).classList.toggle('active', tab===t.toLowerCase());
   });
-  document.getElementById('customersView').style.display = tab==='customers' ? 'block' : 'none';
+  awaitingDeliveryView = tab === 'awaitingdelivery';
+  const showCustomers = tab === 'customers' || awaitingDeliveryView;
+  document.getElementById('customersView').style.display = showCustomers ? 'block' : 'none';
+  document.getElementById('customerStatusFilter').hidden = awaitingDeliveryView;
+  document.getElementById('awaitingDeliveryHeading').hidden = !awaitingDeliveryView;
+  if (showCustomers) {
+    filterCustomers();
+    loadCustomers().catch(err => console.error(err));
+  }
   document.getElementById('typesView').style.display = tab==='types' ? 'block' : 'none';
   document.getElementById('emailsView').style.display = tab==='emails' ? 'block' : 'none';
   document.getElementById('pricingView').style.display = tab==='pricing' ? 'block' : 'none';
