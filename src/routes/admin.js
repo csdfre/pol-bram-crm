@@ -29,8 +29,12 @@ const invoiceUpload = multer({
 router.get('/customers', (req, res) => {
   const rows = db.prepare(`
     SELECT id, created_at, status, name, address, zip, city, phone, email, price_huf, customer_edited_at, status_alert_at, status_alert_note,
-           CASE WHEN delivery_completed_at IS NOT NULL AND delivery_completed_at <> ''
-                THEN 'telepitve' ELSE status END AS status_group
+           CASE
+             WHEN delivery_completed_at IS NOT NULL AND delivery_completed_at <> '' THEN 'telepitve'
+             WHEN status IN ('elolegszamla_kikuldve', 'megrendelolap_kikuldve', 'megrendelolap_elfogadva')
+               THEN 'kiszallitasra_var'
+             ELSE status
+           END AS status_group
     FROM customers ORDER BY updated_at DESC
   `).all();
   res.json(rows);

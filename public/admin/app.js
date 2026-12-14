@@ -1,3 +1,7 @@
+function customerStatusGroupLabel(status) {
+  return status === 'kiszallitasra_var' ? 'Kiszállításra vár' : (STATUS_LABELS[status] || status);
+}
+
 function customerStatusGroup(customer) {
   return customer.status_group || customer.status;
 }
@@ -92,7 +96,7 @@ function renderCustomerTable(rows) {
       <td><a href="tel:${esc((r.phone||'').replace(/[^\d+]/g,''))}" onclick="event.stopPropagation()" style="color:#2F6B8F;text-decoration:none">${esc(r.phone)}</a></td>
       <td>${esc(r.email)}</td>
       <td>${new Date(r.created_at).toLocaleString('hu-HU')}</td>
-      <td><span class="status-pill status-${customerStatusGroup(r)}">${STATUS_LABELS[customerStatusGroup(r)] || r.status}</span></td>
+      <td><span class="status-pill status-${customerStatusGroup(r)}">${customerStatusGroupLabel(customerStatusGroup(r))}</span></td>
       <td><button class="link-btn" onclick="openDetail(${r.id})">Megnyitás</button></td>
     </tr>
   `).join('') || '<tr><td colspan="7" style="color:#7a828a;text-align:center">Nincs találat.</td></tr>';
@@ -142,7 +146,7 @@ function populateStatusFilter() {
   select.innerHTML = '<option value="">Összes státusz</option>' +
     statusesPresent.map(s => {
       const count = allCustomers.filter(c => customerStatusGroup(c) === s).length;
-      return `<option value="${s}">${STATUS_LABELS[s] || s} (${count})</option>`;
+      return `<option value="${s}">${customerStatusGroupLabel(s)} (${count})</option>`;
     }).join('');
   if (statusesPresent.includes(previousValue)) select.value = previousValue;
 }
