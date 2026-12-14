@@ -143,7 +143,9 @@ function awaitingDeliveryCustomers(rows) {
       unique.set(customer.id, customer);
     }
   }
-  return [...unique.values()];
+  return [...unique.values()].sort((a, b) =>
+    (b.days_since_colleague_sent ?? -1) - (a.days_since_colleague_sent ?? -1)
+  );
 }
 
 function filterCustomers() {
