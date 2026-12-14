@@ -85,22 +85,28 @@ function localSettlementDate(timestamp) {
 }
 
 function settlementNet(row) {
-  let quote;
+  let quote = {};
   try {
     quote = JSON.parse(row.price_breakdown || '{}') || {};
   } catch {
-    return null;
+    // Régi rekordnál a mentett ár külön mezőben is elérhető lehet.
   }
-  if (!quote.manuallyEdited) {
-    return Number.isFinite(quote.totalHUF) && quote.totalHUF > 0 ? Math.round(quote.totalHUF) : null;
+  const positive = amount => {
+    const value = Number(amount);
+    return Number.isFinite(value) && value > 0 ? value : null;
+  };
+  const automaticNet = positive(quote.totalHUF);
+  if (!quote.manuallyEdited && automaticNet !== null) return Math.round(automaticNet);
+
+  const savedPrice = positive(quote.displayTotal) ?? positive(row.price_huf);
+  if (savedPrice === null) return null;
+  if (quote.displayLabel === 'nettó' || (quote.displayLabel !== 'bruttó' && quote.vatRequested === true)) {
+    return Math.round(savedPrice);
   }
-  if (!Number.isFinite(quote.displayTotal) || quote.displayTotal <= 0) return null;
-  if (quote.displayLabel === 'nettó' || quote.vatRequested === true) return Math.round(quote.displayTotal);
-  if (quote.displayLabel === 'bruttó' || quote.vatRequested === false) {
-    const rate = Number.isFinite(quote.vatRate) && quote.vatRate >= 0 ? quote.vatRate : 0.27;
-    return Math.round(quote.displayTotal / (1 + rate));
-  }
-  return null;
+
+  // A jelöletlen mentett árat bruttóként kezeljük az elszámolásban.
+  const rate = Number.isFinite(quote.vatRate) && quote.vatRate >= 0 ? quote.vatRate : 0.27;
+  return Math.round(savedPrice / (1 + rate));
 }
 
 router.get('/settlement', (req, res) => {
@@ -113,7 +119,7 @@ router.get('/settlement', (req, res) => {
 
   const today = settlementDateFormat.format(new Date());
   const customers = db.prepare(`
-    SELECT c.id, c.name, c.price_breakdown, c.delivery_completed_at, c.delivery_date,
+    SELECT c.id, c.name, c.price_huf, c.price_breakdown, c.delivery_completed_at, c.delivery_date,
            l.installed_at, l.notified_at
     FROM customers c
     LEFT JOIN (
