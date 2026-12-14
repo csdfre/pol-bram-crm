@@ -90,6 +90,7 @@ async function loadCustomers() {
 function renderCustomerTable(rows) {
   const tbody = document.getElementById('customerTableBody');
   document.getElementById("awaitingDeliveryNumberHeader").hidden = !awaitingDeliveryView;
+  document.getElementById("awaitingDeliveryDaysHeader").hidden = !awaitingDeliveryView;
   tbody.innerHTML = rows.map((r, index) => {
     const displayStatus = awaitingDeliveryView ? r.status : customerStatusGroup(r);
     return `
@@ -101,10 +102,11 @@ function renderCustomerTable(rows) {
       <td>${esc(r.email)}</td>
       <td>${new Date(r.created_at).toLocaleString('hu-HU')}</td>
       <td><span class="status-pill status-${displayStatus}">${customerStatusGroupLabel(displayStatus)}</span></td>
+      ${awaitingDeliveryView ? `<td>${Number.isInteger(r.days_since_colleague_sent) ? r.days_since_colleague_sent + ' nap' : '–'}</td>` : ''}
       <td><button class="link-btn" onclick="openDetail(${r.id})">Megnyitás</button></td>
     </tr>
   `;
-  }).join('') || `<tr><td colspan="${awaitingDeliveryView ? 8 : 7}" style="color:#7a828a;text-align:center">Nincs találat.</td></tr>`;
+  }).join('') || `<tr><td colspan="${awaitingDeliveryView ? 9 : 7}" style="color:#7a828a;text-align:center">Nincs találat.</td></tr>`;
 }
 
 async function regenerateSketchInModal(){

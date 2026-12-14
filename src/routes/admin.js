@@ -38,6 +38,10 @@ router.get('/customers', (req, res) => {
   const now = `${local.hour}:${local.minute}:${local.second}`;
   const rows = db.prepare(`
     SELECT id, created_at, status, name, address, zip, city, phone, email, price_huf, customer_edited_at, status_alert_at, status_alert_note,
+           (SELECT MIN(l.changed_at) FROM status_log l
+            WHERE l.customer_id = customers.id
+              AND l.status = 'kolleganonek_kikuldve'
+              AND l.note = 'Link kiküldve a lengyel kolléganőnek jóváhagyásra') AS colleague_sent_at,
            CASE
              WHEN status = 'telepitve' OR (delivery_completed_at IS NOT NULL AND delivery_completed_at <> '')
                THEN 'telepitve'
@@ -52,6 +56,13 @@ router.get('/customers', (req, res) => {
            END AS status_group
     FROM customers ORDER BY updated_at DESC
   `).all({ today, now });
+  for (const row of rows) {
+    const sentAt = Date.parse(row.colleague_sent_at);
+    if (!Number.isFinite(sentAt)) continue;
+    const sent = Object.fromEntries(deliveryClock.formatToParts(sentAt).map(({ type, value }) => [type, value]));
+    const sentDay = `${sent.year}-${sent.month}-${sent.day}`;
+    row.days_since_colleague_sent = Math.max(0, (Date.parse(today) - Date.parse(sentDay)) / 86400000);
+  }
   res.json(rows);
 });
 
