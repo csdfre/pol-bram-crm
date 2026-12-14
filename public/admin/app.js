@@ -89,10 +89,12 @@ async function loadCustomers() {
 
 function renderCustomerTable(rows) {
   const tbody = document.getElementById('customerTableBody');
-  tbody.innerHTML = rows.map(r => {
+  document.getElementById("awaitingDeliveryNumberHeader").hidden = !awaitingDeliveryView;
+  tbody.innerHTML = rows.map((r, index) => {
     const displayStatus = awaitingDeliveryView ? r.status : customerStatusGroup(r);
     return `
     <tr>
+      ${awaitingDeliveryView ? `<td>${index + 1}.</td>` : ""}
       <td>${esc(r.name)} ${r.customer_edited_at ? `<span onclick="event.stopPropagation(); dismissEditedFlag(${r.id})" title="Kattints az eltüntetéshez" style="cursor:pointer;background:#F2B705;color:#20242A;font-size:0.68rem;font-weight:700;padding:2px 6px;border-radius:10px;margin-left:6px">MÓDOSÍTOTT ✕</span>` : ''} ${r.status_alert_at ? `<span onclick="event.stopPropagation(); dismissStatusAlert(${r.id})" title="${esc(r.status_alert_note||'')} — kattints az eltüntetéshez" style="cursor:pointer;background:#2F6B8F;color:#fff;font-size:0.68rem;font-weight:700;padding:2px 6px;border-radius:10px;margin-left:6px">🔔 ${esc(r.status_alert_note||'ÚJ ESEMÉNY')} ✕</span>` : ''}</td>
       <td>${esc(r.zip)} ${esc(r.city)}, ${esc(r.address)}</td>
       <td><a href="tel:${esc((r.phone||'').replace(/[^\d+]/g,''))}" onclick="event.stopPropagation()" style="color:#2F6B8F;text-decoration:none">${esc(r.phone)}</a></td>
@@ -102,7 +104,7 @@ function renderCustomerTable(rows) {
       <td><button class="link-btn" onclick="openDetail(${r.id})">Megnyitás</button></td>
     </tr>
   `;
-  }).join('') || '<tr><td colspan="7" style="color:#7a828a;text-align:center">Nincs találat.</td></tr>';
+  }).join('') || `<tr><td colspan="${awaitingDeliveryView ? 8 : 7}" style="color:#7a828a;text-align:center">Nincs találat.</td></tr>`;
 }
 
 async function regenerateSketchInModal(){
