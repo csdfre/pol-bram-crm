@@ -582,7 +582,10 @@ function switchTab(tab){
   if(tab==='emails') loadEmailTemplates();
   if(tab==='pricing') loadPricingConfig();
   if(tab==='stats') loadStats();
-  if(tab==='deliveries') loadDeliveries({ resetDate: true });
+  if(tab==='deliveries') {
+    loadDeliveries({ resetDate: true });
+    loadAwaitingDeliveryMap();
+  }
 }
 
 async function loadGarageTypes(){
@@ -839,6 +842,96 @@ checkSession();
 // Kiszállítási lista
 // ---------------------------------------------------------------
 let lastDeliveries = [];
+let awaitingDeliveryMap;
+let awaitingDeliveryMarkers;
+let postalLocationsRequest;
+
+function normalizeMapPlace(name) {
+  return String(name || '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase().trim();
+}
+
+function awaitingDeliveryLocation(customer, postalLocations) {
+  if (Number.isFinite(customer.delivery_lat) && Number.isFinite(customer.delivery_lng) &&
+      Math.abs(customer.delivery_lat) <= 90 && Math.abs(customer.delivery_lng) <= 180) {
+    return { point: [customer.delivery_lat, customer.delivery_lng], exact: true };
+  }
+
+  const postalCode = String(customer.zip || '').trim();
+  const candidates = postalLocations.filter(([zip]) => zip === postalCode);
+  const city = normalizeMapPlace(customer.city);
+  const named = candidates.find(([, place]) => normalizeMapPlace(place) === city);
+  const uniquePostal = candidates.length && candidates.every(([, , lat, lng]) =>
+    lat === candidates[0][2] && lng === candidates[0][3]);
+  const match = named || (uniquePostal ? candidates[0] : null);
+  return match ? { point: match.slice(2), exact: false } : null;
+}
+
+async function loadAwaitingDeliveryMap() {
+  const status = document.getElementById('awaitingMapStatus');
+  status.textContent = 'Térkép betöltése…';
+  try {
+    if (!window.L) throw new Error('A térkép nem tölthető be.');
+    postalLocationsRequest ||= fetch('hu-postal-coordinates.json')
+      .then(response => {
+        if (!response.ok) throw new Error('Az irányítószám-adatok nem érhetők el.');
+        return response.json();
+      })
+      .catch(error => { postalLocationsRequest = null; throw error; });
+    const [customers, postalLocations] = await Promise.all([api('/admin/customers'), postalLocationsRequest]);
+    if (!document.getElementById('tabDeliveries').classList.contains('active')) return;
+    if (!awaitingDeliveryMap) {
+      awaitingDeliveryMap = L.map('awaitingDeliveryMap').setView([47.16, 19.5], 7);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      }).addTo(awaitingDeliveryMap);
+      awaitingDeliveryMarkers = L.layerGroup().addTo(awaitingDeliveryMap);
+    }
+    awaitingDeliveryMap.invalidateSize();
+    awaitingDeliveryMarkers.clearLayers();
+
+    const waiting = awaitingDeliveryCustomers(customers);
+    const locations = new Map();
+    const unmapped = [];
+    let exact = 0;
+    for (const customer of waiting) {
+      const location = awaitingDeliveryLocation(customer, postalLocations);
+      if (!location) {
+        unmapped.push(customer);
+        continue;
+      }
+      if (location.exact) exact++;
+      const key = location.point.join(',');
+      if (!locations.has(key)) locations.set(key, { point: location.point, customers: [] });
+      locations.get(key).customers.push({ customer, exact: location.exact });
+    }
+    for (const { point, customers: group } of locations.values()) {
+      const popup = document.createElement('div');
+      for (const { customer, exact } of group) {
+        const line = document.createElement('p');
+        line.textContent = (customer.name || 'Névtelen ügyfél') + (exact ? ' · pontos jelölő' : ' · irányítószám alapján');
+        popup.append(line);
+      }
+      L.circleMarker(point, {
+        radius: group.length > 1 ? 10 : 7, color: '#20242a', weight: 2,
+        fillColor: group.some(entry => entry.exact) ? '#21884e' : '#f2b705', fillOpacity: 0.9,
+      }).bindPopup(popup).addTo(awaitingDeliveryMarkers);
+    }
+    const points = Array.from(locations.values(), entry => entry.point);
+    if (points.length) awaitingDeliveryMap.fitBounds(points, { padding: [24, 24], maxZoom: 10 });
+    else awaitingDeliveryMap.setView([47.16, 19.5], 7);
+    status.textContent = `${waiting.length} kiszállításra vár · ${exact} pontos · ${waiting.length - exact - unmapped.length} hozzávetőleges · ${unmapped.length} hely nélkül`;
+    const missing = document.getElementById('awaitingMapMissing');
+    missing.hidden = unmapped.length === 0;
+    missing.querySelector('ul').replaceChildren(...unmapped.map(customer => {
+      const item = document.createElement('li');
+      item.textContent = customer.name || 'Névtelen ügyfél';
+      return item;
+    }));
+  } catch (error) {
+    status.textContent = error.message || 'A térkép nem tölthető be.';
+  }
+}
+
 async function loadDeliveries({ resetDate = false } = {}) {
   const data = await api('/admin/deliveries');
   lastDeliveries = data.deliveries;

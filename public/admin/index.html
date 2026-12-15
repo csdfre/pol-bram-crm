@@ -6,6 +6,7 @@
 <title>Pol-Bram Backoffice</title>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="anonymous">
 </head>
 <body>
 
@@ -129,6 +130,13 @@
     </div>
 
     <div id="deliveriesView" style="display:none">
+      <section class="preset-panel" style="background:#fff;padding:20px;border-radius:6px;margin-bottom:20px">
+        <h3>Kiszállításra várók a térképen</h3>
+        <p id="awaitingMapStatus" aria-live="polite"></p>
+        <div id="awaitingDeliveryMap" aria-label="Kiszállításra váró ügyfelek térképe" style="height:380px;position:relative;z-index:0"></div>
+        <small>Zöld: mentett pontos hely. Sárga: irányítószám szerinti hozzávetőleges hely. Irányítószám-adatok: <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).</small>
+        <details id="awaitingMapMissing" hidden><summary>Hely nélküli ügyfelek</summary><ul></ul></details>
+      </section>
       <div class="preset-panel" style="background:#fff;padding:20px;border-radius:6px;margin-bottom:20px">
         <h3>Ügyfél hozzáadása a kiszállítási listához</h3>
         <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:end">
@@ -189,6 +197,7 @@
   </div>
 </div>
 
-<script src="app.js?v=delivery-current-date"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
+<script src="app.js?v=awaiting-delivery-map"></script>
 </body>
 </html>
