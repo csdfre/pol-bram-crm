@@ -134,7 +134,7 @@
         <h3>Kiszállításra várók a térképen</h3>
         <p id="awaitingMapStatus" aria-live="polite"></p>
         <div id="awaitingDeliveryMap" aria-label="Kiszállításra váró ügyfelek térképe" style="height:380px;position:relative;z-index:0"></div>
-        <small>Zöld: mentett pontos hely. Sárga: irányítószám szerinti hozzávetőleges hely. Irányítószám-adatok: <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).</small>
+        <small>Kék: beütemezett kiszállítás. Kék körvonal: beütemezett és időpont nélküli ügyfelek közös pontja. Zöld: mentett pontos hely. Sárga: irányítószám szerinti hozzávetőleges hely. Irányítószám-adatok: <a href="https://www.geonames.org/" target="_blank" rel="noopener">GeoNames</a> (<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>).</small>
         <details id="awaitingMapMissing" hidden><summary>Hely nélküli ügyfelek</summary><ul></ul></details>
       </section>
       <div class="preset-panel" style="background:#fff;padding:20px;border-radius:6px;margin-bottom:20px">
@@ -198,6 +198,6 @@
 </div>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="anonymous"></script>
-<script src="app.js?v=awaiting-delivery-order-age"></script>
+<script src="app.js?v=delivery-map-scheduled"></script>
 </body>
 </html>

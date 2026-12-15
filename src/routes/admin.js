@@ -37,7 +37,7 @@ router.get('/customers', (req, res) => {
   const today = `${local.year}-${local.month}-${local.day}`;
   const now = `${local.hour}:${local.minute}:${local.second}`;
   const rows = db.prepare(`
-    SELECT id, created_at, status, name, address, zip, city, phone, email, price_huf, customer_edited_at, status_alert_at, status_alert_note, delivery_lat, delivery_lng,
+    SELECT id, created_at, status, name, address, zip, city, phone, email, price_huf, customer_edited_at, status_alert_at, status_alert_note, delivery_date, delivery_lat, delivery_lng,
            (SELECT MIN(l.changed_at) FROM status_log l
             WHERE l.customer_id = customers.id
               AND l.status = 'kolleganonek_kikuldve'

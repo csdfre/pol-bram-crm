@@ -890,10 +890,12 @@ async function loadAwaitingDeliveryMap() {
     awaitingDeliveryMarkers.clearLayers();
 
     const waiting = awaitingDeliveryCustomers(customers);
+    const scheduled = customers.filter(customer => customer.delivery_date && customerStatusGroup(customer) !== 'telepitve');
+    const mapCustomers = new Map([...waiting, ...scheduled].map(customer => [customer.id, customer]));
     const locations = new Map();
     const unmapped = [];
     let exact = 0;
-    for (const customer of waiting) {
+    for (const customer of mapCustomers.values()) {
       const location = awaitingDeliveryLocation(customer, postalLocations);
       if (!location) {
         unmapped.push(customer);
@@ -916,17 +918,28 @@ async function loadAwaitingDeliveryMap() {
           ? `${days} napja rendelte meg`
           : 'Nincs rögzített elfogadási dátum';
         line.append(orderAge);
+        if (customer.delivery_date) {
+          const deliveryDate = document.createElement('span');
+          deliveryDate.style.display = 'block';
+          deliveryDate.textContent = 'Kiszállításra beütemezve: ' + customer.delivery_date;
+          line.append(deliveryDate);
+        }
         popup.append(line);
       }
+      const scheduledCount = group.filter(({ customer }) => customer.delivery_date).length;
+      const locationColor = group.some(entry => entry.exact) ? '#21884e' : '#f2b705';
       L.circleMarker(point, {
-        radius: group.length > 1 ? 10 : 7, color: '#20242a', weight: 2,
-        fillColor: group.some(entry => entry.exact) ? '#21884e' : '#f2b705', fillOpacity: 0.9,
+        radius: group.length > 1 ? 10 : 7,
+        color: scheduledCount ? '#2563eb' : '#20242a',
+        weight: scheduledCount ? 4 : 2,
+        fillColor: scheduledCount === group.length ? '#2563eb' : locationColor,
+        fillOpacity: 0.9,
       }).bindPopup(popup).addTo(awaitingDeliveryMarkers);
     }
     const points = Array.from(locations.values(), entry => entry.point);
     if (points.length) awaitingDeliveryMap.fitBounds(points, { padding: [24, 24], maxZoom: 10 });
     else awaitingDeliveryMap.setView([47.16, 19.5], 7);
-    status.textContent = `${waiting.length} kiszállításra vár · ${exact} pontos · ${waiting.length - exact - unmapped.length} hozzávetőleges · ${unmapped.length} hely nélkül`;
+    status.textContent = `${mapCustomers.size} ügyfél · ${scheduled.length} beütemezve · ${exact} pontos · ${mapCustomers.size - exact - unmapped.length} hozzávetőleges · ${unmapped.length} hely nélkül`;
     const missing = document.getElementById('awaitingMapMissing');
     missing.hidden = unmapped.length === 0;
     missing.querySelector('ul').replaceChildren(...unmapped.map(customer => {
