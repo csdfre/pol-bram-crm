@@ -319,10 +319,13 @@ function buildOrderFields(fd, lang, includeEmpty, prevFd){
       const condHidden = gatePosMode!=='custom';
       if(condHidden) classes.push('cond-hidden');
       const rowAttrs = ` data-unit="gate" data-unit-idx="${i}" data-cond-group="gatePositionMode" data-cond-show="custom"${classes.length?` class="${classes.join(' ')}"`:''}`;
+      const gateWall = fd['gateCustomWall'+i] || 'front';
       items.push(
+        ESEL(`${i+1}. ${lang==='pl'?'brama — ściana':'kapu — fal'}`, 'gateCustomWall'+i, gateWall,
+          WALL_OPTIONS[lang].filter(([wall]) => ['front', 'back', 'left', 'right'].includes(wall)), WALL_NAMES[gateWall]?.[lang] || gateWall, rowAttrs),
         ESEL(`${i+1}. ${lang==='pl'?'brama — od której ściany':'kapu — melyik faltól'}`, 'gateCustomCorner'+i, fd['gateCustomCorner'+i]||'left', gateCornerOptions[lang],
           (gateCornerOptions[lang].find(o=>o[0]===(fd['gateCustomCorner'+i]||'left'))||[,fd['gateCustomCorner'+i]])[1], rowAttrs),
-        E(`${i+1}. ${lang==='pl'?'brama — odległość (cm)':'kapu — távolság (cm)'}`, fd['gateCustomDistance'+i]||(50+i*350), 'gateCustomDistance'+i, fd['gateCustomDistance'+i]||(50+i*350), 'number', rowAttrs),
+        E(`${i+1}. ${lang==='pl'?'brama — odległość (cm)':'kapu — távolság (cm)'}`, fd['gateCustomDistance'+i]??(50+i*350), 'gateCustomDistance'+i, fd['gateCustomDistance'+i]??(50+i*350), 'number', rowAttrs),
       );
     }
     // KORÁBBAN a kapun lévő bevilágító (fix betét a kapulemezbe) csak a rajzon (SVG) és a kliens-

@@ -809,6 +809,9 @@ function applyFormState(data){
   }
   onGateTypeChange();
   refreshPositionUnits();
+  document.querySelectorAll('#gateCustomPosList select[id^="gateCustomWall"]').forEach(select => {
+    select.value = Object.hasOwn(gateWallNames, data[select.id]) ? data[select.id] : 'front';
+  });
   updateCanopyColorVisibility();
   // A fenti checkbox-értékek beállítása (el.checked = ...) NEM váltja ki a 'change' eseményt,
   // pedig épp az egyes kapcsolók 'change' listenere jeleníti meg (classList 'show') a hozzájuk
@@ -1057,17 +1060,38 @@ function refreshWallUnits(){
     el.addEventListener('change', refreshAll);
   });
 }
+const gateWallNames = { front: 'Elülső fal', back: 'Hátsó fal', left: 'Bal oldalfal', right: 'Jobb oldalfal' };
+
+function customGateWall(index) {
+  return document.getElementById('gateCustomWall' + index)?.value || 'front';
+}
+
+function syncGateCornerLabels() {
+  const count = Math.max(1, parseInt(document.getElementById('gateCount').value) || 1);
+  for (let i = 0; i < count; i++) {
+    const corner = document.getElementById('gateCustomCorner' + i);
+    if (!corner) continue;
+    const wall = customGateWall(i);
+    const labels = wall === 'left' ? ['Hátsó saroktól', 'Elülső saroktól'] : wall === 'right' ? ['Elülső saroktól', 'Hátsó saroktól'] : ['Bal saroktól', 'Jobb saroktól'];
+    Array.from(corner.options).forEach((option, index) => { option.textContent = labels[index]; });
+  }
+}
+
 function buildGateCustomPositions(qty){
   const container = document.getElementById('gateCustomPosList');
-  const prevCorner=[], prevDist=[];
+  const prevCorner=[], prevDist=[], prevWall=[];
   for(let i=0;i<qty;i++){
     const c=document.getElementById('gateCustomCorner'+i), d=document.getElementById('gateCustomDistance'+i);
     prevCorner[i]=c?c.value:'left'; prevDist[i]=d?d.value:(50+i*350);
+    prevWall[i] = customGateWall(i);
   }
   let html='';
   for(let i=0;i<qty;i++){
     html += `<div class="grid2" style="margin-top:${i===0?'0':'8px'}">
-      <label class="field"><span>${i+1}. kapu — melyik faltól?</span>
+      <label class="field"><span>${i+1}. kapu — melyik falra?</span>
+        <select id="gateCustomWall${i}">${Object.entries(gateWallNames).map(([wall,label])=>`<option value="${wall}">${label}</option>`).join('')}</select>
+      </label>
+      <label class="field"><span>${i+1}. kapu — melyik saroktól?</span>
         <select id="gateCustomCorner${i}"><option value="left">Bal faltól</option><option value="right">Jobb faltól</option></select>
       </label>
       <label class="field"><span>${i+1}. kapu — távolság (cm)</span><input type="number" id="gateCustomDistance${i}" value="${prevDist[i]}" min="0" step="5"></label>
@@ -1077,6 +1101,8 @@ function buildGateCustomPositions(qty){
   for(let i=0;i<qty;i++){
     const c=document.getElementById('gateCustomCorner'+i);
     if(c) c.value=prevCorner[i];
+    const wall = document.getElementById('gateCustomWall'+i);
+    wall.value = prevWall[i];
   }
   container.querySelectorAll('input,select').forEach(el=>{
     el.addEventListener('input', refreshAll);
@@ -1287,13 +1313,17 @@ function renderSketch(){
     const count = Math.max(1, parseInt(document.getElementById('gateCount').value)||1);
     const posMode = document.getElementById('gatePositionMode').value;
     const gateStartCms = [];
+    const offFrontGates = [];
     if(posMode==='custom'){
       for(let i=0;i<count;i++){
         const cEl = document.getElementById('gateCustomCorner'+i), dEl = document.getElementById('gateCustomDistance'+i);
         const corner = cEl ? cEl.value : 'left';
         const dist = dEl ? (parseFloat(dEl.value)||0) : 0;
-        const startCm = corner==='left' ? dist : (w-dist-gwCm);
-        gateStartCms.push(startCm);
+        const wall = customGateWall(i);
+        const length = wall === 'left' || wall === 'right' ? l : w;
+        const startCm = corner === 'left' ? dist : length - dist - gwCm;
+        if (wall === 'front') gateStartCms.push(startCm);
+        else offFrontGates.push({ wall, startCm, length });
       }
     } else {
       // Automatikus mód: 1 kapunál középre igazítva; 2+ kapunál a fal két szélén flush (ráhagyás nélkül),
@@ -1348,6 +1378,28 @@ function renderSketch(){
     }
     const glQty = gateLightQtyEff();
     const arrangement = document.getElementById('gateLightArrangement').value;
+    for (const { wall, startCm, length } of offFrontGates) {
+      const start = Math.max(0, startCm);
+      const end = Math.min(length, startCm + gwCm);
+      if (end <= start) continue;
+
+      const p = wallPoint(wall, 'left', (start + end) / 2, x0, y0, rw, rl, w, l);
+      const gateWidth = (end - start) * scale;
+      const rotation = { back: 180, left: 90, right: -90 }[wall];
+      let lights = '';
+      if (arrangement) {
+        const inset = Math.max(0, gateWidth / 2 - 7);
+        for (let i = 0; i < glQty; i++) {
+          const x = arrangement === 'left-stack' ? -inset : arrangement === 'right-stack' ? inset
+            : glQty === 1 ? 0 : -inset + 2 * inset * i / (glQty - 1);
+          const y = arrangement === 'sides' ? 0 : -10 * i;
+          lights += `<rect x="${x - 3.5}" y="${y - 3.5}" width="7" height="7" fill="#6fb7e0"/>`;
+        }
+      }
+      gateEls += `<g transform="translate(${p.x} ${p.y}) rotate(${rotation})">
+        <rect x="${-gateWidth / 2}" y="-6" width="${gateWidth}" height="12" fill="#F2B705"/>${lights}</g>`;
+      gateEls += `<text x="${p.x + (wall === 'right' ? -12 : wall === 'left' ? 12 : 0)}" y="${p.y + (wall === 'back' ? 15 : 3)}" fill="#F2B705" font-size="7.5" text-anchor="middle">${gwCm}cm</text>`;
+    }
     if (glQty > 0 && arrangement) {
       const lightSize = 7;
       gateStartCms.forEach(startCm => {
@@ -1693,20 +1745,25 @@ function computeWallUsage(){
     const gw = parseFloat(document.getElementById('gateWidth').value)||0;
     const count = Math.max(1, parseInt(document.getElementById('gateCount').value)||1);
     // Kétkapus megoldásnál a közös tartóelem miatt 50 cm engedmény jár (pl. 2×300 cm = 600 cm helyett elég 550 cm)
-    const requiredSpan = (count===2) ? Math.max(0, gw*2-50) : gw*count;
-    wallUsed.front += requiredSpan;
-    wallItems.front.push(count+'× kapu ('+gw+' cm)');
+    const posMode = document.getElementById('gatePositionMode').value;
+    const perWall = {};
+    for (let i = 0; i < count; i++) {
+      const wall = posMode === 'custom' ? customGateWall(i) : 'front';
+      perWall[wall] = (perWall[wall] || 0) + 1;
+    }
+    for (const [wall, quantity] of Object.entries(perWall)) {
+      wallUsed[wall] += quantity === 2 ? Math.max(0, gw * 2 - 50) : gw * quantity;
+      wallItems[wall].push(quantity + '× kapu (' + gw + ' cm)');
+    }
     const nSide = document.getElementById('notchSide').value;
     const availStart = (notchActive && nSide==='left') ? notchWidth : 0;
     const availWidth = Math.max(0, w-notchWidth);
-    const posMode = document.getElementById('gatePositionMode').value;
     if(posMode==='custom'){
       for(let i=0;i<count;i++){
         const cEl = document.getElementById('gateCustomCorner'+i), dEl = document.getElementById('gateCustomDistance'+i);
         const corner = cEl ? cEl.value : 'left';
         const dist = dEl ? (parseFloat(dEl.value)||0) : 0;
-        const centerCm = corner==='left' ? dist+gw/2 : (w-dist-gw/2);
-        wallIntervals.front.push({name:(count>1?(i+1)+'. kapu':'kapu'), start:centerCm-gw/2, end:centerCm+gw/2});
+        addInterval(customGateWall(i), count > 1 ? (i + 1) + '. kapu' : 'kapu', gw, corner, dist + gw / 2);
       }
     } else {
       // Automatikus mód: 1 kapunál középre; 2+ kapunál a fal két szélén flush, ráhagyás nélkül
@@ -1911,6 +1968,7 @@ function updateMissingDataIndicators(){
 }
 
 function refreshAll(){
+  syncGateCornerLabels();
   updateGateLightArrangement();
   updateHeightDisplay();
   updateColorVisibility();
@@ -2061,7 +2119,7 @@ function buildSummary(){
       const posTxts = [];
       for(let i=0;i<cnt;i++){
         const cEl=g('gateCustomCorner'+i), dEl=g('gateCustomDistance'+i);
-        if(cEl&&dEl) posTxts.push((cnt>1?(i+1)+'. kapu: ':'')+dEl.value+' cm a '+(cEl.value==='left'?'bal':'jobb')+' faltól');
+        if(cEl&&dEl) posTxts.push((cnt>1?(i+1)+'. kapu: ':'')+gateWallNames[customGateWall(i)]+', '+dEl.value+' cm ('+cEl.selectedOptions[0].textContent.toLowerCase()+')');
       }
       gateTxt += ', elhelyezés: egyéni ('+posTxts.join('; ')+')';
     } else {

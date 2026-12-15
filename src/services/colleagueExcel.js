@@ -86,9 +86,10 @@ function buildBramaText(sections) {
   const lines = [`${color} / ${pattern} / ${type} x${count} (${width} x ${height})`];
   if (/własna/i.test(placementMode)) {
     for (let i = 0; i < count; i++) {
+      const wall = unitVal(gateSection, i, 'brama — ściana', 'Przednia');
       const corner = unitVal(gateSection, i, 'brama — od której ściany', '—');
       const dist = unitVal(gateSection, i, 'brama — odległość (cm)', '—');
-      lines.push(`  ${i + 1}. brama: ${dist} cm ${corner}`);
+      lines.push(`  ${i + 1}. brama: ${wall}, ${dist} cm ${corner}`);
     }
   }
   const autoSection = findSection(sections, 'Automatyka bramy');
