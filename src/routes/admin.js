@@ -42,6 +42,9 @@ router.get('/customers', (req, res) => {
             WHERE l.customer_id = customers.id
               AND l.status = 'kolleganonek_kikuldve'
               AND l.note = 'Link kiküldve a lengyel kolléganőnek jóváhagyásra') AS colleague_sent_at,
+           (SELECT MIN(l.changed_at) FROM status_log l
+            WHERE l.customer_id = customers.id
+              AND l.status = 'megrendelolap_elfogadva') AS order_accepted_at,
            CASE
              WHEN status = 'telepitve' OR (delivery_completed_at IS NOT NULL AND delivery_completed_at <> '')
                THEN 'telepitve'
@@ -56,12 +59,17 @@ router.get('/customers', (req, res) => {
            END AS status_group
     FROM customers ORDER BY updated_at DESC
   `).all({ today, now });
+  function elapsedDays(timestamp) {
+    const time = Date.parse(timestamp);
+    if (!Number.isFinite(time)) return null;
+    const localDate = Object.fromEntries(deliveryClock.formatToParts(time).map(({ type, value }) => [type, value]));
+    const day = `${localDate.year}-${localDate.month}-${localDate.day}`;
+    return Math.max(0, (Date.parse(today) - Date.parse(day)) / 86400000);
+  }
   for (const row of rows) {
-    const sentAt = Date.parse(row.colleague_sent_at);
-    if (!Number.isFinite(sentAt)) continue;
-    const sent = Object.fromEntries(deliveryClock.formatToParts(sentAt).map(({ type, value }) => [type, value]));
-    const sentDay = `${sent.year}-${sent.month}-${sent.day}`;
-    row.days_since_colleague_sent = Math.max(0, (Date.parse(today) - Date.parse(sentDay)) / 86400000);
+    const colleagueDays = elapsedDays(row.colleague_sent_at);
+    if (colleagueDays !== null) row.days_since_colleague_sent = colleagueDays;
+    row.days_since_order_accepted = elapsedDays(row.order_accepted_at);
   }
   res.json(rows);
 });

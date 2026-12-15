@@ -909,6 +909,13 @@ async function loadAwaitingDeliveryMap() {
       for (const { customer, exact } of group) {
         const line = document.createElement('p');
         line.textContent = (customer.name || 'Névtelen ügyfél') + (exact ? ' · pontos jelölő' : ' · irányítószám alapján');
+        const orderAge = document.createElement('span');
+        orderAge.style.display = 'block';
+        const days = customer.days_since_order_accepted;
+        orderAge.textContent = days === 0 ? 'Ma rendelte meg' : Number.isInteger(days)
+          ? `${days} napja rendelte meg`
+          : 'Nincs rögzített elfogadási dátum';
+        line.append(orderAge);
         popup.append(line);
       }
       L.circleMarker(point, {
